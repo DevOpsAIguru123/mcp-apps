@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "color-palette": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/Users/vinodv/projects/AI/mcp-servers/mcp-apps/color-palette-app/dist/main.js",
+        "--stdio"
+      ]
+    }
+  }
+}
