@@ -123,9 +123,9 @@ Claude calls the `show-welcome-form` tool and the UI renders inline in the conve
 
 ---
 
-## Connect to VS Code (Insiders)
+## Connect to VS Code
 
-MCP Apps UI rendering requires **VS Code Insiders** (pre-release build).
+MCP Apps UI rendering is supported in **VS Code stable** (v1.97+) and VS Code Insiders.
 
 ### Step 1 — open the project folder
 
@@ -213,7 +213,7 @@ Open **http://localhost:8080** in your browser, select `show-welcome-form`, and 
 |------|-----------|-------------|
 | Claude Desktop | stdio | ✅ |
 | Claude.ai (web) | HTTP (remote) | ✅ |
-| VS Code Insiders | stdio | ✅ |
+| VS Code (v1.97+) | stdio | ✅ |
 | Goose (Block) | stdio / HTTP | ✅ |
 | Claude Code CLI | stdio | text only |
 | basic-host (dev) | HTTP | ✅ |
