@@ -32,7 +32,7 @@ mcp-apps-demo/
 ├── tsconfig.json        # Client (React) TypeScript config
 ├── tsconfig.server.json # Server TypeScript config
 └── .vscode/
-    └── mcp.json         # VS Code MCP server config
+    └── mcp.json         # VS Code workspace MCP server config
 ```
 
 ---
@@ -89,12 +89,12 @@ Open (or create) the file:
 %APPDATA%\Claude\claude_desktop_config.json                        # Windows
 ```
 
-Add the `color-palette` entry under `mcpServers`:
+Add the `welcome-form` entry under `mcpServers`:
 
 ```json
 {
   "mcpServers": {
-    "color-palette": {
+    "welcome-form": {
       "command": "node",
       "args": [
         "/ABSOLUTE/PATH/TO/mcp-apps-demo/dist/main.js",
@@ -127,21 +127,64 @@ Claude calls the `show-welcome-form` tool and the UI renders inline in the conve
 
 MCP Apps UI rendering is supported in **VS Code stable** (v1.97+) and VS Code Insiders.
 
-### Step 1 — open the project folder
+### Option A — workspace config (this repo)
+
+The `.vscode/mcp.json` file is already included. Open the project folder in VS Code and it will detect the server automatically:
 
 ```bash
-code-insiders /path/to/mcp-apps-demo
+code /path/to/mcp-apps-demo
 ```
 
-### Step 2 — allow the MCP server
+VS Code prompts you to enable the server — click **Allow**.
 
-VS Code detects `.vscode/mcp.json` automatically and prompts you to enable the server. Click **Allow**.
+`.vscode/mcp.json`:
 
-### Step 3 — open GitHub Copilot Chat
+```json
+{
+  "servers": {
+    "welcome-form": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}/dist/main.js",
+        "--stdio"
+      ]
+    }
+  }
+}
+```
 
-Press `⌃⌘I` and switch the dropdown to **Agent mode**.
+### Option B — global user settings
 
-### Step 4 — trigger the form
+To make the server available across all projects, add it to VS Code's global `settings.json`:
+
+```
+~/Library/Application Support/Code/User/settings.json   # macOS
+%APPDATA%\Code\User\settings.json                        # Windows
+```
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "welcome-form": {
+        "type": "stdio",
+        "command": "node",
+        "args": [
+          "/ABSOLUTE/PATH/TO/mcp-apps-demo/dist/main.js",
+          "--stdio"
+        ]
+      }
+    }
+  }
+}
+```
+
+> No restart needed — VS Code picks up the config automatically.
+
+### Step — trigger the form
+
+Press `⌃⌘I` to open GitHub Copilot Chat, switch to **Agent mode**, then ask:
 
 > "Show me the welcome form"
 
@@ -174,6 +217,80 @@ https://random-name.trycloudflare.com/mcp
 ```
 
 > The tunnel URL changes every restart — for permanent use, deploy the server to a hosted environment.
+
+---
+
+## Calling backend APIs on form submit
+
+After the user submits the form, you can call any backend API from the server-side tool handler. The UI sends the form data via `app.callServerTool()`, the server does the work, and returns the result back to the UI.
+
+```
+User submits form
+      ↓
+app.callServerTool({ name: "submit-name", arguments: { name } })
+      ↓
+server tool handler   ← runs on Node.js, full backend access
+      ↓
+call any API / DB / service
+      ↓
+return result → UI renders response
+```
+
+### Example — add an app-only tool in `server.ts`
+
+```ts
+registerAppTool(
+  server,
+  "submit-name",
+  {
+    description: "Process submitted name and call an API",
+    inputSchema: {
+      name: z.string(),
+    },
+    _meta: {
+      ui: {
+        resourceUri,
+        visibility: ["app"],  // hidden from LLM, UI-only
+      },
+    },
+  },
+  async ({ name }) => {
+    // Call any API, database, or service here
+    const response = await fetch(`https://api.example.com/greet?name=${name}`);
+    const data = await response.json();
+
+    return {
+      content: [{ type: "text", text: JSON.stringify(data) }],
+    };
+  },
+);
+```
+
+### Call it from the UI on submit (`src/mcp-app.tsx`)
+
+```ts
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  const result = await app.callServerTool({
+    name: "submit-name",
+    arguments: { name: inputValue },
+  });
+  // parse result and update UI
+};
+```
+
+### What you can do in the tool handler
+
+| Use case | Example |
+|----------|---------|
+| Call a REST API | `fetch("https://api.example.com/...")` |
+| Query a database | `db.query("SELECT ...")` |
+| Call Claude API | `anthropic.messages.create(...)` |
+| Read / write files | `fs.readFile(...)` |
+| Send email | `nodemailer.sendMail(...)` |
+| Write to MongoDB | `collection.insertOne(...)` |
+
+> Use `visibility: ["app"]` on tools that are only called by the UI — this keeps them hidden from the LLM and out of its context.
 
 ---
 
